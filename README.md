@@ -27,7 +27,7 @@
 
 ## How does it work?
 
-A Go server with an embedded vanilla-JS frontend acts as a proxy to your local LLM server. All the data lives in plain JSON files on your disk - settings, premises, characters, transcripts, branches, presets, UI preferences. There is no telemetry, and there's no content delivery network to worry about. The whole program is one binary and one data directory.
+A Go server with an embedded vanilla-JS frontend acts as a proxy to your local LLM server. All the data lives in plain JSON files on your disk. There is no telemetry or content delivery network. The whole program is one binary and one data directory.
 
 ## How do I run Lampbook?
 
