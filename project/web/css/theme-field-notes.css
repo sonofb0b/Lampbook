@@ -1,0 +1,429 @@
+/* Field Notes - a GM's session notebook. Kraft paper, ink-blue pen,
+   brass accents, handwritten body. Kept signatures from the old theme,
+   restyled for the new two-surface shell:
+
+     - paper cards with hole-punch marks and a brass pushpin, scattered
+       with a slight per-card tilt
+     - the transcript ruled like a notebook page
+     - the branch tree drawn as a hand-annotated flowchart (in both the
+       browser's adventures column and the fork badges)
+     - the breadcrumb as file tabs
+     - the theme-extra REGION MAP: the field-notes reason the stage has
+       an extras column at all - a deterministic sketch chart of the
+       current setting (js/ui/extras/field-map.js)
+
+   Prose here is handwritten - the notebook is the reading surface. */
+
+/* Indie Flower (SIL OFL) - bundled so the theme stays fully offline.
+   Only a Regular weight exists; browsers synthesize bold, which suits
+   the wobbly pen look. Fallbacks are other casual system hands. */
+@font-face {
+  font-family: "Indie Flower";
+  src: url("../fonts/IndieFlower-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+html[data-theme="field-notes"] {
+  /* Ink colors: everything written in shades of ledger-blue pen on
+     kraft paper, instead of soft black graphite. */
+  --bg: #E8DFC8;
+  --bg-raised: #F4EFE0;
+  --surface: #F4EFE0;
+  --surface-alt: #EAE2CC;
+  --text: #2C4A6E;
+  --text-muted: #5C6B7E;
+  --text-faint: #94A3B4;
+  --border: #C9BE9E;
+  --border-strong: #35577A;
+  --accent: #35577A;
+  --accent-soft: rgba(53, 87, 122, 0.08);
+  --accent-text: #F4EFE0;
+  --danger: #A13D2C;
+  --danger-text: #F4EFE0;
+  --user-accent: #35577A;
+  --assistant-accent: #4A5D3A;
+  --backdrop: rgba(43, 43, 40, 0.55);
+  --shadow: 2px 3px 6px rgba(43, 43, 40, 0.18);
+  --shadow-lg: 3px 4px 10px rgba(43, 43, 40, 0.28);
+
+  --font-body: "Indie Flower", "Segoe Print", "Bradley Hand", cursive;
+  --font-display: "Indie Flower", "Segoe Print", "Bradley Hand", cursive;
+  --font-prose: "Indie Flower", "Segoe Print", "Bradley Hand", cursive;
+  /* Handwriting fonts run small for their em size; nudge everything up. */
+  --prose-size: 18px;
+  --prose-lh: 1.5;
+  /* One ruled line of the notebook page: 18px prose at 1.5 spacing.
+     Every vertical measure inside the transcript is a multiple of it. */
+  --rule: 27px;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-xl: 21px;
+
+  --radius: 2px;
+  --radius-lg: 3px;
+}
+
+/* Faint paper grain - a stipple built from a tiny repeating gradient. */
+html[data-theme="field-notes"] body {
+  background-image: radial-gradient(rgba(0, 0, 0, 0.02) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+
+/* ---- header as a masking-tape label, stamped ---- */
+
+html[data-theme="field-notes"] #appHeader {
+  background: var(--surface-alt);
+  border: 1px dashed var(--border);
+  padding: 6px 14px;
+}
+html[data-theme="field-notes"] .app-title {
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: var(--border-strong);
+  text-shadow: 1px 1px 0 var(--surface-alt);
+}
+
+html[data-theme="field-notes"] button {
+  text-transform: uppercase;
+  font-size: var(--text-sm);
+  letter-spacing: 0.5px;
+}
+html[data-theme="field-notes"] .btn-icon { text-transform: none; }
+
+/* ---- browser columns as paper cards on the desk ---- */
+
+html[data-theme="field-notes"] .bcol {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  padding: 12px;
+  position: relative;
+  background-image:
+    radial-gradient(circle at 14px 18px, var(--bg) 3px, transparent 3.5px),
+    radial-gradient(circle at 14px 44px, var(--bg) 3px, transparent 3.5px);
+}
+html[data-theme="field-notes"] .bcol:nth-of-type(odd) { transform: rotate(-0.3deg); }
+html[data-theme="field-notes"] .bcol:nth-of-type(even) { transform: rotate(0.25deg); }
+html[data-theme="field-notes"] .bcol-head {
+  border-bottom: 1px solid var(--border-strong);
+  /* The paper card adds its own 12px top padding, so use a smaller
+     lift than the base rule to keep the header balanced on the card. */
+  margin-top: -2px;
+  padding-bottom: 10px;
+}
+html[data-theme="field-notes"] .bcol-title {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text);
+  font-weight: bold;
+}
+
+html[data-theme="field-notes"] .bitem.selected {
+  border-color: var(--border-strong);
+  box-shadow: inset 2px 0 0 var(--border-strong);
+  background: var(--bg-raised);
+}
+html[data-theme="field-notes"] .bitem:hover { background: var(--surface-alt); }
+
+/* The editor drawer as a legal pad sheet. */
+html[data-theme="field-notes"] .beditor {
+  border-left: none;
+  /* A little breathing room so the header close button does not touch
+     the top/right edges of the drawer. */
+  padding: 10px 12px 0 18px;
+  position: relative;
+  /* Opaque paper: the drawer mounts beside the column, and during the
+     slide transition the outgoing surface must not show through it. */
+  background: var(--surface);
+}
+html[data-theme="field-notes"] .beditor-body { padding-right: 6px; }
+html[data-theme="field-notes"] .beditor-head { border-bottom: 1px solid var(--border-strong); }
+
+/* ---- the transcript ruled like a notebook page ---- */
+
+/* The page moves in steps of --rule: one rule per handwritten line.
+   Every vertical measure inside .messages - line boxes, the speaker
+   row, inter-message margins, container padding - must be a multiple
+   of it, or the ink drifts off the lines. */
+html[data-theme="field-notes"] .messages {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--rule) - 1px),
+    var(--border) calc(var(--rule) - 1px),
+    var(--border) var(--rule)
+  );
+  /* The rules belong to the paper, not the window: `local` scrolls them
+     with the text, so words stay on their line however far you read. */
+  background-attachment: local;
+  /* Indie Flower's baseline lands ~17.8px into a 27px line box (ascent
+     994 + descent 500 on a 1024 upm, at 18px). Without a nudge each
+     rule sits at the descender floor, ~9px under the ink. Shifting the
+     pattern up 7px drops it just below the baseline - writing on the
+     line, descenders free to cross it. */
+  background-position: 0 -7px;
+  line-height: var(--rule);
+  /* Whole rules top and bottom so the first line lands on a rule. */
+  padding: var(--rule) 14px;
+}
+/* The centered "empty stage" copy floats free of the grid; lift the
+   rules out from under it rather than let it straddle them. */
+html[data-theme="field-notes"] .messages:has(.stage-empty) { background-image: none; }
+
+/* The intro reads as smaller annotation, but still writes full-height
+   lines so the page's rhythm survives it. */
+html[data-theme="field-notes"] .adventure-intro {
+  font-family: var(--font-display);
+  font-style: normal;
+  border-left: 3px solid var(--border-strong);
+  border-bottom: none;
+  padding-left: 10px;
+  padding-bottom: 0;
+  margin-bottom: var(--rule);
+  line-height: var(--rule);
+  background-image: none;
+}
+
+/* Messages are separated by exactly one blank ruled line. */
+html[data-theme="field-notes"] .msg { margin-bottom: var(--rule); }
+html[data-theme="field-notes"] .msg:last-child { margin-bottom: 0; }
+
+/* Prose keeps its size but takes the page's line height, so wrapped
+   lines land on the rules instead of drifting between them. */
+html[data-theme="field-notes"] .msg-body { line-height: var(--rule); }
+
+/* Speaker rows are written lines too: a full rule tall, the label's
+   baseline on the rule like the prose. The label keeps its opaque
+   patch so the rule doesn't strike through it; the branch badge sits
+   on the line like a small stamp. */
+html[data-theme="field-notes"] .msg-speaker-row {
+  height: var(--rule);
+  margin-bottom: 0;
+  align-items: flex-end;
+}
+html[data-theme="field-notes"] .msg-speaker {
+  font-size: 12px;
+  line-height: var(--rule);
+  background: var(--surface);
+  padding: 0 4px;
+}
+
+/* The streaming caret: a fat ink block - no glow, and a quick honest
+   blink, like the pen lifting between words. */
+html[data-theme="field-notes"] .msg-caret { background: var(--text); }
+
+html[data-theme="field-notes"] .msg-branch-badge {
+  border-color: var(--border);
+  color: var(--text-muted);
+  transform: rotate(-2deg);
+}
+
+/* HUD chips as little tabs. */
+html[data-theme="field-notes"] .var-chip {
+  background: var(--bg-raised);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* ---- branch flowchart, shared by browser tree and badges ---- */
+
+/* The spine's gutter ticks are drawn a touch heavier here so they survive
+   the rotated, paper-toned cards. */
+html[data-theme="field-notes"] .sitem.has-parent::before,
+html[data-theme="field-notes"] .sitem.has-parent::after {
+  opacity: 0.8;
+}
+html[data-theme="field-notes"] .sitem.has-parent::after { width: 11px; }
+
+/* ---- modals as index cards lifted off the desk ---- */
+
+html[data-theme="field-notes"] .modal-panel {
+  box-shadow: 3px 4px 10px rgba(43, 43, 40, 0.28);
+  transform: rotate(-0.3deg);
+  background: var(--surface);
+}
+html[data-theme="field-notes"] .panel-modal-header h3,
+html[data-theme="field-notes"] .panel-modal-title,
+html[data-theme="field-notes"] .beditor-title {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 15px;
+}
+
+/* Fieldset cards keep their hole-punch and pushpin treatment. */
+html[data-theme="field-notes"] fieldset {
+  position: relative;
+  padding-left: 24px;
+  background-image:
+    radial-gradient(circle at 10px 16px, var(--bg) 3px, transparent 3.5px),
+    radial-gradient(circle at 10px 40px, var(--bg) 3px, transparent 3.5px);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--surface-alt);
+}
+html[data-theme="field-notes"] fieldset::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 18px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #E7B75F, #B08D57 70%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="field-notes"] legend {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: bold;
+  color: var(--text);
+}
+
+/* Breadcrumb crumbs as file tabs - rising out of the bottom edge of the
+   screen. The trail floats bottom-center (see js/ui/crumb-bar.js); here
+   the wrapper contributes nothing (no background, border, shadow, or
+   padding) and pins to the very bottom, so the tabs' open bottom edge
+   meets the screen the way a real file tab interrupts the folder edge.
+   Without that connection the top-rounded, bottomless box just reads as
+   cut off mid-tape. The wrapper gets its height from the tabs alone.
+   The fat 13px bottom padding (vs .btn's 5px+1px border) keeps the tab
+   body taller than its label, so the tab reads as a tab rather than a
+   button with a haircut. */
+html[data-theme="field-notes"] #crumbFloat {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  bottom: 0;
+}
+html[data-theme="field-notes"] #crumbFloat .crumbbar { align-items: flex-end; }
+html[data-theme="field-notes"] .crumb {
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  background: var(--surface-alt);
+  padding: 5px 12px 13px;
+  box-shadow: var(--shadow);
+}
+html[data-theme="field-notes"] .crumb:disabled { border-style: dashed; opacity: 0.55; }
+html[data-theme="field-notes"] .crumb:hover:not(:disabled) { background: var(--surface); }
+
+/* Draft cards scattered like paper. */
+html[data-theme="field-notes"] .gm-draft-card {
+  background: var(--bg-raised);
+  box-shadow: 2px 2px 5px rgba(43, 43, 40, 0.15);
+}
+html[data-theme="field-notes"] .gm-draft-card:nth-of-type(odd) { transform: rotate(-0.4deg); }
+html[data-theme="field-notes"] .gm-draft-card:nth-of-type(even) { transform: rotate(0.3deg); }
+html[data-theme="field-notes"] .gm-draft-card.selected {
+  border-color: var(--border-strong);
+  box-shadow: 2px 2px 5px rgba(43, 43, 40, 0.15), 0 0 0 1px var(--border-strong);
+}
+
+/* ---- the region map (theme extra) ---- */
+
+html[data-theme="field-notes"] .field-map {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  padding: 10px;
+  position: relative;
+  transform: rotate(0.4deg);
+}
+html[data-theme="field-notes"] .field-map::after {
+  content: "";
+  position: absolute;
+  /* Center of the pin on the paper, not straddling the edge: the extras
+     column is a scroll container and clips at its padding box, so a pin
+     hanging outside the card is cut off when it reaches the top of the
+     column. Keeping the pin inside the card's box makes it always visible. */
+  top: 4px;
+  right: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #E7B75F, #B08D57 70%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="field-notes"] .field-map-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+html[data-theme="field-notes"] .field-map-hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  margin: 8px 0;
+}
+html[data-theme="field-notes"] .field-map-body svg { width: 100%; display: block; }
+
+/* Ink strokes, in the ledger-blue of the theme. */
+html[data-theme="field-notes"] .map-frame { fill: none; stroke: var(--border-strong); stroke-width: 1; opacity: 0.9; }
+html[data-theme="field-notes"] .map-coast { fill: none; stroke: var(--border-strong); stroke-width: 1.4; }
+html[data-theme="field-notes"] .map-river { fill: none; stroke: var(--border-strong); stroke-width: 1; opacity: 0.7; }
+html[data-theme="field-notes"] .map-mount { fill: none; stroke: var(--text-muted); stroke-width: 1.2; stroke-linecap: round; }
+html[data-theme="field-notes"] .map-forest { fill: var(--text-muted); }
+html[data-theme="field-notes"] .map-wave { stroke: var(--border-strong); stroke-width: 0.8; opacity: 0.5; stroke-linecap: round; }
+html[data-theme="field-notes"] .map-rose { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+html[data-theme="field-notes"] .map-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-anchor: middle;
+  fill: var(--text);
+  text-transform: uppercase;
+}
+html[data-theme="field-notes"] .map-sub {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-anchor: middle;
+  fill: var(--text-muted);
+}
+html[data-theme="field-notes"] .map-rose path { stroke: var(--border-strong); fill: var(--accent-soft); }
+/* ---- surface transition: a fresh sheet slid over the pile ---- */
+/* The incoming sheet is opaque from the first frame and slides in from
+   the right, covering the desk like the next page of a pad pushed
+   across by hand: fast push, friction landing. A soft shading on the
+   leading (left) edge sells the sheet riding up over the pile - it
+   fades out over the slide so the resting page is clean. The sheet is
+   pure translate, so it stays crisp (no rotated-layer resampling). */
+html[data-theme="field-notes"] {
+  --surface-in: surface-sheet-slide;
+  --surface-in-dur: 0.38s;
+  --surface-in-ease: cubic-bezier(0.2, 0.65, 0.3, 1);
+  --surface-out: none; /* the old page simply stays put and gets covered */
+}
+@keyframes surface-sheet-slide {
+  0%   { transform: translateX(110%); }
+  100% { transform: translateX(0); }
+}
+html[data-theme="field-notes"] .surface-enter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0; /* visible only while the slide animation runs */
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.13), rgba(0, 0, 0, 0) 9%);
+  animation: surface-sheet-shade var(--surface-in-dur) var(--surface-in-ease);
+}
+@keyframes surface-sheet-shade {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}

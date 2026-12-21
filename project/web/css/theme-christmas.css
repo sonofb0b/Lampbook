@@ -1,0 +1,614 @@
+/* Christmas — Winter Hearth & Evergreen.
+   Deep pine-velvet night, warm snow-ivory prose, cranberry-wax crimson,
+   hearth-brass gold, and frosted glass edges.
+
+   Signatures:
+   - rich evergreen-velvet surfaces with warm candlelight top-wash and
+     cool winter-frost corner vignette
+   - cranberry-crimson velvet primary buttons and transcript bookmark
+     ribbon, paired with luminous brass-gold hairlines and small-caps
+   - mantel header with double brass rule and subtle fairy-light glow
+   - illuminated storybook intro with gilded drop cap and double rule
+   - gift-tag HUD chips with punched brass eyelets
+   - live canvas Winter Gust & Frost-Crystal surface transition + gentle
+     multi-depth ambient snowfall (js/ui/christmas-transition.js)
+
+   Structural rules live in base.css; everything here swaps tokens or
+   layers festive chrome onto the shared class names. */
+
+html[data-theme="christmas"] {
+  /* Core palette */
+  --bg: #091410;
+  --bg-raised: #0F1F18;
+  --surface: #12241D;
+  --surface-alt: #183027;
+
+  /* Text */
+  --text: #F4ECE0;
+  --text-muted: #A9B9AE;
+  --text-faint: #6D8276;
+
+  /* Borders */
+  --border: #254035;
+  --border-strong: #466E5B;
+
+  /* Accents: hearth brass primary highlight, cranberry crimson for
+     festive warmth and user voice, evergreen spruce for depth */
+  --accent: #E2B454;
+  --accent-soft: rgba(226, 180, 84, 0.13);
+  --accent-text: #120D05;
+
+  --crimson: #B82936;
+  --crimson-bright: #D9434F;
+  --crimson-deep: #6E1721;
+  --crimson-soft: rgba(184, 41, 54, 0.18);
+  --frost: #D9ECFF;
+  --pine: #2D6F51;
+
+  --danger: #D6404D;
+  --danger-text: #FFF7F2;
+
+  --user-accent: #E56B73;
+  --assistant-accent: #E6BC62;
+
+  --backdrop: rgba(4, 11, 8, 0.84);
+  --shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 14px 42px rgba(0, 0, 0, 0.72);
+
+  /* Typography */
+  --font-body: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  --font-prose: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  --prose-size: 17px;
+  --prose-lh: 1.76;
+
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-base: 14.5px;
+  --text-lg: 18px;
+  --text-xl: 21px;
+
+  --radius: 3px;
+  --radius-lg: 5px;
+
+  /* Surface transition knobs (read by christmas-transition.js and shell) */
+  --surface-in: surface-winter-gust;
+  --surface-in-dur: 0.78s;
+  --surface-in-ease: linear;
+  --surface-out: none;
+}
+
+/* ---- atmosphere: hearth glow above, crisp winter night below ---- */
+
+html[data-theme="christmas"] body {
+  background-color: var(--bg);
+  background-image:
+    /* warm hearth/candle glow from the mantel */
+    radial-gradient(ellipse 95% 42% at 50% -8%, rgba(226, 180, 84, 0.11), rgba(226, 180, 84, 0) 68%),
+    /* subtle cranberry warmth at the upper corners */
+    radial-gradient(ellipse 45% 32% at 10% 0%, rgba(184, 41, 54, 0.08), transparent 70%),
+    radial-gradient(ellipse 45% 32% at 90% 0%, rgba(184, 41, 54, 0.08), transparent 70%),
+    /* faint frosted-window chill at the bottom corners */
+    radial-gradient(ellipse 55% 45% at 0% 105%, rgba(196, 226, 252, 0.06), transparent 68%),
+    radial-gradient(ellipse 55% 45% at 100% 105%, rgba(196, 226, 252, 0.06), transparent 68%),
+    /* delicate woven pine-linen micro-grain */
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 248, 232, 0.012) 0px,
+      rgba(255, 248, 232, 0.012) 1px,
+      transparent 1px,
+      transparent 7px
+    );
+  background-attachment: fixed;
+}
+
+html[data-theme="christmas"] ::selection {
+  background: rgba(226, 180, 84, 0.28);
+  color: #FFF9EE;
+}
+
+html[data-theme="christmas"] * {
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* ---- header: the evergreen mantel ---- */
+
+html[data-theme="christmas"] #appHeader {
+  position: relative;
+  background:
+    /* subtle fairy-light garland shimmer across the top rim */
+    radial-gradient(circle 22px at 8% 0%, rgba(246, 212, 126, 0.20), transparent 70%),
+    radial-gradient(circle 18px at 22% 0%, rgba(217, 67, 79, 0.16), transparent 70%),
+    radial-gradient(circle 22px at 38% 0%, rgba(246, 212, 126, 0.18), transparent 70%),
+    radial-gradient(circle 18px at 54% 0%, rgba(112, 198, 152, 0.14), transparent 70%),
+    radial-gradient(circle 22px at 70% 0%, rgba(246, 212, 126, 0.18), transparent 70%),
+    radial-gradient(circle 18px at 84% 0%, rgba(217, 67, 79, 0.16), transparent 70%),
+    radial-gradient(circle 20px at 95% 0%, rgba(246, 212, 126, 0.18), transparent 70%),
+    linear-gradient(to bottom, #162C23, #0F1F18);
+  border-bottom: 3px double rgba(226, 180, 84, 0.72);
+  padding: 7px 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.10),
+    0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="christmas"] .app-title {
+  font-variant: small-caps;
+  letter-spacing: 2.5px;
+  color: var(--accent);
+  text-shadow: 0 1px 12px rgba(226, 180, 84, 0.28);
+}
+
+html[data-theme="christmas"] .app-title::before {
+  content: "\2726"; /* four-pointed Christmas star */
+  color: var(--crimson-bright);
+  margin-right: 8px;
+  text-shadow: 0 0 10px rgba(217, 67, 79, 0.55);
+}
+
+/* ---- buttons & controls ---- */
+
+html[data-theme="christmas"] button {
+  background: transparent;
+}
+
+html[data-theme="christmas"] .btn {
+  font-variant: small-caps;
+  letter-spacing: 0.7px;
+  border-color: var(--border-strong);
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+html[data-theme="christmas"] button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+html[data-theme="christmas"] .btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  box-shadow: 0 0 14px rgba(226, 180, 84, 0.12);
+}
+
+/* Primary actions wear rich cranberry velvet trimmed in brass gold. */
+html[data-theme="christmas"] .btn-primary {
+  background: linear-gradient(to bottom, #C83340, #9B202C);
+  color: #FFF7EB;
+  border-color: rgba(226, 180, 84, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 210, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="christmas"] .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(to bottom, #D93D4A, #AF2533);
+  color: #FFFFFF;
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 210, 0.28),
+    0 0 16px rgba(217, 67, 79, 0.32),
+    0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="christmas"] .w-back {
+  border-color: rgba(226, 180, 84, 0.42);
+  background: linear-gradient(to bottom, rgba(24, 48, 39, 0.85), rgba(15, 31, 24, 0.9));
+  color: var(--text);
+}
+
+html[data-theme="christmas"] .w-back:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: linear-gradient(to bottom, rgba(32, 62, 50, 0.92), rgba(18, 36, 29, 0.96));
+}
+
+/* ---- form inputs & labels ---- */
+
+html[data-theme="christmas"] input,
+html[data-theme="christmas"] textarea,
+html[data-theme="christmas"] select {
+  background: var(--bg-raised);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+html[data-theme="christmas"] input:focus,
+html[data-theme="christmas"] textarea:focus,
+html[data-theme="christmas"] select:focus {
+  border-color: var(--accent);
+  border-left: 3px solid var(--accent);
+  background: var(--surface-alt);
+  box-shadow: 0 0 0 3px rgba(226, 180, 84, 0.10);
+}
+
+html[data-theme="christmas"] .field-label {
+  text-transform: none;
+  font-variant: small-caps;
+  letter-spacing: 1.5px;
+  font-size: calc(var(--text-xs) + 1px);
+  color: var(--text-muted);
+}
+
+/* ---- world browser surfaces ---- */
+
+html[data-theme="christmas"] .bcol-head {
+  border-bottom: 3px double rgba(226, 180, 84, 0.42);
+}
+
+html[data-theme="christmas"] .bcol-title {
+  color: var(--accent);
+  text-transform: none;
+  font-variant: small-caps;
+  letter-spacing: 2.2px;
+  font-size: calc(var(--text-sm) + 1px);
+}
+
+html[data-theme="christmas"] .bcol.is-dim .bcol-title {
+  color: var(--text-faint);
+}
+
+html[data-theme="christmas"] .blist {
+  gap: 7px;
+}
+
+/* Cards read like frosted evergreen glass keepsakes; translucent enough
+   for custom user backgrounds to glow softly behind them. */
+html[data-theme="christmas"] .bitem-rich {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  box-shadow: inset 0 1px 0 rgba(217, 236, 255, 0.05);
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+html[data-theme="christmas"] .bitem-rich:hover {
+  border-color: rgba(226, 180, 84, 0.55);
+  background: color-mix(in srgb, var(--surface-alt) 92%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.08),
+    0 4px 16px rgba(0, 0, 0, 0.32);
+}
+
+/* Selected row gets a cranberry-velvet ribbon + brass hairline. */
+html[data-theme="christmas"] .bitem.selected {
+  border-color: rgba(226, 180, 84, 0.68);
+  background: linear-gradient(
+    to right,
+    rgba(184, 41, 54, 0.14),
+    var(--surface-alt) 22%,
+    var(--surface)
+  );
+  box-shadow:
+    inset 4px 0 0 var(--crimson-bright),
+    inset 5px 0 0 rgba(226, 180, 84, 0.55),
+    0 4px 18px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="christmas"] .bitem.is-current .bitem-name {
+  color: var(--accent);
+}
+
+html[data-theme="christmas"] .b-empty .b-empty-title {
+  color: var(--accent);
+  font-variant: small-caps;
+  letter-spacing: 1.5px;
+}
+
+html[data-theme="christmas"] .beditor {
+  border-left: 3px double rgba(226, 180, 84, 0.55);
+  background: color-mix(in srgb, var(--bg-raised) 92%, transparent);
+}
+
+html[data-theme="christmas"] .beditor-title {
+  color: var(--accent);
+  font-variant: small-caps;
+  letter-spacing: 2px;
+}
+
+/* ---- play stage ---- */
+
+html[data-theme="christmas"] .scene-head {
+  border: 1px solid rgba(226, 180, 84, 0.38);
+  background:
+    radial-gradient(ellipse 70% 100% at 50% 0%, rgba(226, 180, 84, 0.08), transparent 75%),
+    linear-gradient(to bottom, #193127, #11221B);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.10),
+    0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="christmas"] .scene-title {
+  font-variant: small-caps;
+  letter-spacing: 1.8px;
+  color: #FAF2E4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+html[data-theme="christmas"] .scene-title::before,
+html[data-theme="christmas"] .scene-title::after {
+  content: "\2726";
+  color: var(--crimson-bright);
+  font-size: 0.72em;
+  line-height: 1;
+  letter-spacing: 0;
+  text-shadow: 0 0 10px rgba(217, 67, 79, 0.45);
+  flex: none;
+}
+
+html[data-theme="christmas"] .scene-chip {
+  border-color: var(--border-strong);
+  background: rgba(9, 20, 16, 0.65);
+  color: var(--text-muted);
+}
+
+/* Transcript: framed holiday folio with a cranberry bookmark ribbon
+   and warm candlelight falling across the top of the prose. */
+html[data-theme="christmas"] .messages {
+  border: 1px solid rgba(226, 180, 84, 0.36);
+  background-color: color-mix(in srgb, var(--surface) 92%, transparent);
+  background-image:
+    radial-gradient(ellipse 85% 28% at 50% 0%, rgba(226, 180, 84, 0.07), transparent 72%),
+    radial-gradient(ellipse 65% 24% at 50% 100%, rgba(217, 236, 255, 0.03), transparent 70%);
+  box-shadow:
+    inset 4px 0 0 var(--crimson),
+    inset 5px 0 0 rgba(226, 180, 84, 0.48),
+    inset 0 1px 0 rgba(255, 244, 214, 0.08),
+    0 6px 24px rgba(0, 0, 0, 0.38);
+}
+
+/* Storybook chapter opening */
+html[data-theme="christmas"] .adventure-intro {
+  font-style: italic;
+  border-bottom: 3px double rgba(226, 180, 84, 0.42);
+  color: #F6EFE2;
+}
+
+html[data-theme="christmas"] .adventure-intro::first-letter {
+  float: left;
+  font-family: var(--font-display);
+  font-style: normal;
+  font-size: 3.3em;
+  line-height: 0.82;
+  padding: 4px 10px 0 0;
+  color: var(--accent);
+  text-shadow:
+    0 2px 14px rgba(226, 180, 84, 0.35),
+    0 0 1px rgba(184, 41, 54, 0.5);
+}
+
+/* Message speakers & badges */
+html[data-theme="christmas"] .msg-speaker {
+  text-transform: none;
+  font-variant: small-caps;
+  letter-spacing: 2px;
+  font-size: var(--text-sm);
+}
+
+html[data-theme="christmas"] .msg-branch-badge {
+  border-color: rgba(226, 180, 84, 0.35);
+  color: var(--text-muted);
+  background: var(--bg-raised);
+}
+
+html[data-theme="christmas"] .msg-caret {
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(226, 180, 84, 0.6);
+}
+
+html[data-theme="christmas"] .msg.is-live .msg-body {
+  color: #FCE9C2;
+}
+
+/* HUD variable chips: little evergreen-and-brass gift tags with a
+   punched brass eyelet hole on the left. */
+html[data-theme="christmas"] .var-chip {
+  position: relative;
+  background: linear-gradient(to bottom, #162B22, #102019);
+  border-color: rgba(226, 180, 84, 0.38);
+  color: var(--text);
+  padding-left: 19px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.06),
+    0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="christmas"] .var-chip::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+}
+
+html[data-theme="christmas"] .var-chip.is-editable:hover {
+  border-color: var(--accent);
+  background: linear-gradient(to bottom, #1D372C, #14271F);
+  box-shadow: 0 0 12px rgba(226, 180, 84, 0.14);
+}
+
+/* Composer */
+html[data-theme="christmas"] .composer textarea {
+  background: color-mix(in srgb, var(--bg-raised) 92%, transparent);
+  border-color: var(--border-strong);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="christmas"] .composer textarea:focus {
+  background: var(--surface-alt);
+  border-color: var(--accent);
+  border-left: 3px solid var(--accent);
+}
+
+/* Empty stage */
+html[data-theme="christmas"] .stage-empty-title {
+  font-variant: small-caps;
+  letter-spacing: 2.2px;
+  color: var(--accent);
+}
+
+html[data-theme="christmas"] .stage-empty-title::before {
+  content: "\2726";
+  display: block;
+  margin-bottom: 6px;
+  font-size: 1.6em;
+  line-height: 1;
+  color: var(--crimson-bright);
+  text-shadow: 0 0 14px rgba(217, 67, 79, 0.45);
+}
+
+/* ---- modals as gilt keepsake boxes ---- */
+
+html[data-theme="christmas"] .modal-panel {
+  border: 1px solid rgba(226, 180, 84, 0.55);
+  box-shadow:
+    0 0 0 4px var(--bg),
+    0 0 0 5px var(--border-strong),
+    var(--shadow-lg);
+  background: linear-gradient(to bottom, #152920, #101F19);
+}
+
+html[data-theme="christmas"] .panel-modal-header {
+  border-bottom: 3px double rgba(226, 180, 84, 0.48);
+}
+
+html[data-theme="christmas"] .panel-modal-header h3,
+html[data-theme="christmas"] .panel-modal-title,
+html[data-theme="christmas"] .gm-title,
+html[data-theme="christmas"] .confirm-title {
+  font-variant: small-caps;
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+
+html[data-theme="christmas"] .gm-draft-card {
+  background: var(--bg-raised);
+  border-color: var(--border);
+}
+
+html[data-theme="christmas"] .gm-draft-card:hover {
+  border-color: var(--border-strong);
+}
+
+html[data-theme="christmas"] .gm-draft-card.selected {
+  border-color: var(--accent);
+  box-shadow:
+    inset 3px 0 0 var(--crimson-bright),
+    0 0 0 1px var(--accent);
+}
+
+/* ---- creative library ---- */
+
+html[data-theme="christmas"] .lib-card {
+  background: color-mix(in srgb, var(--bg-raised) 88%, transparent);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+
+html[data-theme="christmas"] .lib-card:hover {
+  border-color: rgba(226, 180, 84, 0.5);
+}
+
+html[data-theme="christmas"] .lib-card.is-active,
+html[data-theme="christmas"] .lib-none-bar.is-active {
+  border-color: var(--accent);
+  background: linear-gradient(
+    to right,
+    rgba(184, 41, 54, 0.14),
+    rgba(226, 180, 84, 0.08) 30%,
+    var(--bg-raised)
+  );
+  box-shadow: inset 3px 0 0 var(--crimson-bright), var(--shadow);
+}
+
+html[data-theme="christmas"] .lib-card-title {
+  color: var(--text);
+}
+
+html[data-theme="christmas"] .lib-dir-head {
+  font-variant: small-caps;
+  letter-spacing: 1.5px;
+  color: var(--accent);
+}
+
+html[data-theme="christmas"] fieldset {
+  border-color: var(--border);
+}
+
+html[data-theme="christmas"] legend {
+  font-variant: small-caps;
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+
+/* ---- floating bottom bars: crumbs & library nav ---- */
+
+html[data-theme="christmas"] #crumbFloat,
+html[data-theme="christmas"] #libraryFloat {
+  background: linear-gradient(to bottom, rgba(22, 43, 34, 0.94), rgba(12, 25, 20, 0.96));
+  border: 1px solid rgba(226, 180, 84, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.08),
+    0 8px 28px rgba(0, 0, 0, 0.6),
+    0 0 20px rgba(226, 180, 84, 0.08);
+}
+
+html[data-theme="christmas"] .crumb {
+  border: 1px solid var(--border);
+  background: rgba(9, 20, 16, 0.65);
+  color: var(--text-muted);
+  letter-spacing: 1px;
+  padding: 5px 11px;
+  font-family: var(--font-display);
+  font-variant: small-caps;
+}
+
+html[data-theme="christmas"] .crumb:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: rgba(226, 180, 84, 0.55);
+  color: var(--text);
+}
+
+html[data-theme="christmas"] .crumb.is-set {
+  color: var(--accent);
+  border-color: rgba(226, 180, 84, 0.6);
+  background: rgba(184, 41, 54, 0.14);
+}
+
+html[data-theme="christmas"] .crumb-sep {
+  color: rgba(226, 180, 84, 0.45);
+}
+
+html[data-theme="christmas"] #libraryFloat .library-nav .btn.is-active {
+  border-color: var(--accent);
+  color: #FFF7EB;
+  background: linear-gradient(to bottom, rgba(184, 41, 54, 0.72), rgba(130, 24, 34, 0.82));
+  box-shadow: 0 0 12px rgba(217, 67, 79, 0.25);
+}
+
+/* ---- toasts ---- */
+
+html[data-theme="christmas"] .toast {
+  background: linear-gradient(to bottom, #162B22, #102019);
+  border: 1px solid rgba(226, 180, 84, 0.35);
+  border-left: 3px solid var(--accent);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.6);
+}
+
+html[data-theme="christmas"] .toast-error {
+  border-left-color: var(--crimson-bright);
+}
+
+/* ---- surface transition: live canvas winter gust (christmas-transition.js) ---- */
+
+/* Carries the duration for the shell's outgoing-surface dismiss timer;
+   the actual frost-crystal & snow-squall sweep is drawn live by
+   js/ui/christmas-transition.js. */
+@keyframes surface-winter-gust {
+  0%, 100% { opacity: 1; }
+}
