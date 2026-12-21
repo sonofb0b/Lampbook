@@ -1,7 +1,6 @@
 <div align="center">
 
 ![Lampbook](assets/logo.png)<br>
-
 <img src="assets/screenshot1.png" width="49%" alt="Screenshot 1">
 <img src="assets/screenshot2.png" width="49%" alt="Screenshot 2">
 <br>
