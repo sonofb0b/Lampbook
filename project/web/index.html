@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html data-theme="amber-terminal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lampbook</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%231b1b1b'/%3E%3Cpath d='M6 5h9a3 3 0 0 1 3 3v11H9a3 3 0 0 1-3-3z' fill='none' stroke='%23e0c080' stroke-width='2'/%3E%3C/svg%3E">
+<script>
+  // Apply the saved theme before first paint: the async prefs fetch is too
+  // slow for the boot splash, which would otherwise flash in the default
+  // theme before switching. ui-prefs.json remains the source of truth -
+  // theme.js mirrors the active theme into localStorage on every apply.
+  try {
+    var t = localStorage.getItem('lampbook-theme');
+    if (t) document.documentElement.dataset.theme = t;
+  } catch (e) { /* storage unavailable - the default theme applies */ }
+</script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/theme-field-notes.css">
+<link rel="stylesheet" href="css/theme-grimoire.css">
+<link rel="stylesheet" href="css/theme-christmas.css">
+<link rel="stylesheet" href="css/theme-amber-terminal.css">
+</head>
+<body>
+<div id="bootSplash"><span class="boot-text">loading</span></div>
+<div id="appHeader">
+  <h1 class="app-title">Lampbook</h1>
+  <div id="navBar"></div>
+  <div id="headerTools">
+    <div id="visualsEntry"></div>
+    <div id="themeSwitcher"></div>
+    <button id="headerToggle" class="btn btn-icon" title="Hide header" aria-controls="appHeader" aria-expanded="true"></button>
+  </div>
+</div>
+<main id="mainPane">
+  <!-- The three world surfaces, one per hierarchy level: pick a
+       Setting, then a Premise, then an Adventure. The floating crumb
+       trail (js/ui/crumb-bar.js) stays on screen across all three and
+       shows the user where they are in that flow; the giant BACK button
+       on the premise/adventure surfaces goes back up one level.
+
+       Surface 4: the play stage - transcript, HUD, composer. #stageExtras
+       is the theme-extras slot (js/ui/theme-extras.js): themes may mount
+       bespoke atmospheric panels there (e.g. field-notes' region map);
+       it stays hidden for themes with no registered extras. -->
+  <section id="settingsSurface" class="surface surface-world"></section>
+  <section id="premisesSurface" class="surface surface-world" hidden></section>
+  <section id="adventuresSurface" class="surface surface-world" hidden></section>
+
+  <!-- The Creative Library surfaces (js/ui/library-surface.js): one per
+       library section, replacing the single Creative Library modal. The
+       floating bottom nav (same slot as the world crumb trail, plain
+       buttons instead of crumbs) moves between sections; the header's
+       Library button returns to the most recently visited one, and the
+       giant BACK button returns to the last non-library surface. -->
+  <section id="libraryVoices" class="surface surface-library" hidden></section>
+  <section id="libraryDirectives" class="surface surface-library" hidden></section>
+  <section id="librarySeedGroups" class="surface surface-library" hidden></section>
+  <section id="libraryOpenings" class="surface surface-library" hidden></section>
+  <section id="libraryRefine" class="surface surface-library" hidden></section>
+  <section id="libraryReference" class="surface surface-library" hidden></section>
+  <section id="librarySlop" class="surface surface-library" hidden></section>
+
+  <section id="playSurface" class="surface surface-play" hidden>
+    <aside id="stageArt" hidden></aside>
+    <div id="chatPanel"></div>
+    <aside id="stageExtras" hidden></aside>
+  </section>
+</main>
+<div id="toastHost"></div>
+<div id="backgroundLayer" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
