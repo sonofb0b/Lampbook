@@ -7,7 +7,7 @@
 <img src="assets/screenshot3.png" width="49%" alt="Screenshot 3">
 <img src="assets/screenshot4.png" width="49%" alt="Screenshot 4">
 
-***A local AI roleplay/story engine that provides customizable automated mechanisms for creating new adventures and playing, as easily as possible, with as little slop as possible, in whatever writing style you want.***
+***A local AI roleplay/story engine that provides customizable automated mechanisms for creating new adventures and playing, as easily as possible, with as little slop as possible, in any writing style you want.***
 
 </div>
 
