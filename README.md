@@ -36,7 +36,7 @@ Lampbook connects to a local LLM server, such as [llama.cpp](https://github.com/
 1. Download the program file.
 2. (Optional) Put it into a folder so you don't accidentally separate it from the data folder later.
 3. Run the program. (It will create the data folder if it doesn't already exist.)
-4. You're done! Just open the local server link that appears in the terminal.
+4. You're done! Just open the local server link in your browser (http://localhost:8000).
 
 Alternatively, if you want to run the program via the source code, you can download it and run:
 
