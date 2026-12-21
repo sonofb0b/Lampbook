@@ -1,12 +1,14 @@
 <div align="center">
 
-![Lampbook](assets/logo.png)
+![Lampbook](assets/logo.png)<br>
 
-Lampbook is a local AI roleplay/story engine that provides customizable automated  mechanisms for creating+playing as easily as possible, with as little slop as possible, in whatever writing style you want.
+<img src="assets/screenshot1.png" width="49%" alt="Screenshot 1">
+<img src="assets/screenshot2.png" width="49%" alt="Screenshot 2">
+<br>
+<img src="assets/screenshot3.png" width="49%" alt="Screenshot 3">
+<img src="assets/screenshot4.png" width="49%" alt="Screenshot 4">
 
-| ![Screenshot 1](assets/screenshot1.png) | ![Screenshot 2](assets/screenshot2.png) |
-|---|---|
-| ![Screenshot 3](assets/screenshot3.png) | ![Screenshot 4](assets/screenshot4.png) |
+***A local AI roleplay/story engine that provides customizable automated mechanisms for creating new adventures and playing, as easily as possible, with as little slop as possible, in whatever writing style you want.***
 
 </div>
 
@@ -18,7 +20,7 @@ Lampbook is a local AI roleplay/story engine that provides customizable automate
 - **Conjuring (Onboarding):** Just want to get in to the story right away? Use the conjuring option to walk you through everything you need to get started.
 - **Creative Library:** Give the model a writing style, mix and match system prompts, probe models for slop patterns, create your own automatic output refinement steps, and more.
 - **Beat Variation:** Get completely fresh story directions every time you regenerate by using the "vary beats" option.
-- **Automatic Images and Weather:** Detect what's happening in the story and automatically apply weather or generate images for a more immersive experience. Image generation requires an image server such as ComfyUI.
+- **Automatic Images and Weather:** Detect what's happening in the story and automatically apply weather or generate images for a more immersive experience. Image generation requires a running image server such as ComfyUI.
 - **Variables:** Add custom variables that update on their own, optionally use "buckets" to turn raw value ranges into words.
 - **Mature Content Options:** Optionally enjoy a more romantic story with mature ladders, beat variation, partner preferences, and mature slop probe. Disabled by default.
 - **Custom Tool Calls:** Advanced users can create custom tool calls for the model. Comes with a few built-in tools by default such as dice rolling.
@@ -44,10 +46,7 @@ cd project
 go run main.go
 ```
 
-The app serves on `http://localhost:8000`. Both addresses can be changed
-in Parameters, or by editing `data/config.json`.
-
-LLM host/port changes apply immediately. The Lampbook port takes effect after restarting the app.
+The app serves on `http://localhost:8000`. Lampbook's port and the LLM server address can be changed in Parameters, or by editing `data/config.json`. LLM host/port changes apply immediately, Lampbook port changes take effect after restarting the app.
 
 ## FAQ
 Note: Most buttons and features in the program have tooltips, placeholder text, or explanatory hint text that will give you more info.
@@ -78,7 +77,7 @@ Yes, you can. It uses your LLM server for detection.
 
 ## Technical FAQ
 #### How does message branching/deleting/editing work?
-Nothing is ever destroyed. Forking at a message (aka swiping/swipes), deleting a message, and regenerating a reply all create a new adventure file containing the kept history. The old branch stays on disk. Branch files record their parent, the fork point, and what kind of divergence they are (`swipe`, `fork`, `edit`, `delete`). If you want to delete something permanently, you can find it in the data directory and delete it there.
+Nothing is ever destroyed. Forking at a message (aka swiping/swipes), deleting a message, and regenerating a reply all create a new adventure file containing the kept history. The old branch stays on the disk. Branch files record their parent, the fork point, and what kind of divergence they are (`swipe`, `fork`, `edit`, `delete`). If you want to delete something permanently, you can find it in the data directory and delete it there.
 #### How do I see what's being sent to the model?
 You can find the entire prompt and sampler parameters by pressing the button called "view prompt" right underneath where you write your replies, to the left of the send button.
 #### Where is all the data stored?
