@@ -40,7 +40,34 @@ import (
 var frontend embed.FS
 
 var fileLock sync.Mutex
-var llamaClient = &http.Client{}
+var sharedHTTPTransport = newHTTPTransport()
+var llamaClient = &http.Client{Transport: sharedHTTPTransport}
+
+// newHTTPTransport clones http.DefaultTransport with a DialContext that
+// resolves "localhost" directly to loopback (127.0.0.1, then ::1). Static
+// CGO_ENABLED=0 Linux builds use Go's pure-Go DNS resolver, which ignores
+// glibc NSS modules like nss-myhostname when /etc/hosts has no localhost entry.
+func newHTTPTransport() *http.Transport {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dialer := &net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if host, port, err := net.SplitHostPort(addr); err == nil && strings.EqualFold(strings.TrimSuffix(host, "."), "localhost") {
+			conn, err4 := dialer.DialContext(ctx, network, net.JoinHostPort("127.0.0.1", port))
+			if err4 == nil {
+				return conn, nil
+			}
+			if conn6, err6 := dialer.DialContext(ctx, network, net.JoinHostPort("::1", port)); err6 == nil {
+				return conn6, nil
+			}
+			return nil, err4
+		}
+		return dialer.DialContext(ctx, network, addr)
+	}
+	return tr
+}
 
 // ---- core types ----
 
@@ -2351,7 +2378,7 @@ func proxyRequest(w http.ResponseWriter, r *http.Request, targetPath string, flu
 
 func getGeneratedDir() string { return filepath.Join(DataDir, "generated") }
 
-var imageClient = &http.Client{}
+var imageClient = &http.Client{Transport: sharedHTTPTransport}
 
 func handleGenerated(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
