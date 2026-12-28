@@ -628,23 +628,36 @@ export function initChatPanel(container) {
       </div>
     `;
     const textEl = wrap.querySelector('.confirm-textarea');
+    const cancelBtn = wrap.querySelector('.me-cancel');
+    const saveBtn = wrap.querySelector('.me-save');
     textEl.value = m.content;
+    let saving = false;
 
-    function done(apply) {
-      hideModal();
-      if (!apply) return;
+    async function done(apply) {
+      if (saving) return;
+      if (!apply) { hideModal(); return; }
       const next = textEl.value.trim();
       if (!next) { toast('Nothing to save - the message is empty. Use delete instead.', 'error'); return; }
-      if (next === m.content.trim()) { toast('No changes - nothing was saved'); return; }
-      editMessage(m.id, next)
-        .then(async () => {
-          toast('Edit saved to a new branch');
-          await refreshAdventureList();
-        })
-        .catch((e) => toast(e.message, 'error'));
+      if (next === m.content.trim()) { hideModal(); toast('No changes - nothing was saved'); return; }
+      saving = true;
+      cancelBtn.disabled = true;
+      saveBtn.disabled = true;
+      textEl.disabled = true;
+      try {
+        await editMessage(m.id, next);
+        hideModal();
+        toast('Edit saved to a new branch');
+        await refreshAdventureList();
+      } catch (e) {
+        saving = false;
+        cancelBtn.disabled = false;
+        saveBtn.disabled = false;
+        textEl.disabled = false;
+        toast(`Could not save edit: ${e.message}`, 'error');
+      }
     }
-    wrap.querySelector('.me-cancel').onclick = () => done(false);
-    wrap.querySelector('.me-save').onclick = () => done(true);
+    cancelBtn.onclick = () => done(false);
+    saveBtn.onclick = () => done(true);
     textEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); done(true); }
     });

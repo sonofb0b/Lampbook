@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import {
-  GENDER_OPTIONS,
+  getGenderOptions, getCustomGenders, addCustomGender, removeCustomGender,
   matureModeEnabled, setMatureModeEnabled,
   getPartnerPrefs, setPartnerPrefs,
 } from '../prefs.js';
@@ -103,11 +103,20 @@ export function initParamsPanel(container) {
          </div>
          <div class="imggen-grid-2">
            <label class="field">
+             <span class="field-label">Model (router mode / multi-model)</span>
+             <div class="imggen-row">
+               <select class="sc-llama-model">
+                 <option value="">Server default (auto)</option>
+               </select>
+               <button type="button" class="btn sc-refresh-models" title="Fetch available models from /v1/models">Refresh</button>
+             </div>
+           </label>
+           <label class="field">
              <span class="field-label">Lampbook port</span>
              <input type="number" class="sc-bind-port" min="1" max="65535" placeholder="8000">
            </label>
          </div>
-         <p class="imggen-hint">Connects to any local OpenAI-compatible server (/v1/chat/completions), such as llama.cpp. Host and port changes apply right away. Lampbook's own port takes effect after restarting the app.</p>
+         <p class="imggen-hint">Connects to any local OpenAI-compatible server (/v1/chat/completions), such as llama.cpp. Leave Model on "Server default (auto)" for single-model servers, or pick a specific model when using llama.cpp router mode (model.ini). Host, port, and model changes apply right away; Lampbook's own port takes effect after restarting the app.</p>
          <div class="imggen-row">
            <button type="button" class="btn btn-primary sc-save">Save server settings</button>
            <button type="button" class="btn sc-test">Test connection</button>
@@ -116,6 +125,15 @@ export function initParamsPanel(container) {
        </div>
        <div class="imggen-section">
          <div class="imggen-heading">Content options</div>
+         <div class="field">
+           <span class="field-label">Custom genders</span>
+           <div class="imggen-row">
+             <input type="text" class="sc-custom-gender-input" placeholder="e.g. hermaphrodite, trap, etc.">
+             <button type="button" class="btn sc-add-gender">${icon('plus')}<span>Add</span></button>
+           </div>
+           <div class="imggen-checks sc-custom-genders-list"></div>
+           <p class="imggen-hint">Added alongside the built-in options in gender dropdowns and random ladder rolls.</p>
+         </div>
          <label class="imggen-check">
            <input type="checkbox" class="sc-mature-mode">
            <span><strong>Enable mature / romance options</strong></span>
@@ -124,9 +142,7 @@ export function initParamsPanel(container) {
          <div class="sc-mature-prefs" hidden>
            <div class="field">
              <span class="field-label">Partner / companion preference(s)</span>
-             <div class="imggen-checks sc-partner-prefs">
-               ${GENDER_OPTIONS.map((g) => `<label class="imggen-check"><input type="checkbox" class="sc-partner-cb" value="${g.id}"><span>${g.plural}</span></label>`).join('')}
-             </div>
+             <div class="imggen-checks sc-partner-prefs"></div>
              <p class="imggen-hint">Filters the companion's gender (and so their name and appearance) while mature options are on. Leave all unchecked to allow any.</p>
            </div>
          </div>
@@ -155,30 +171,88 @@ export function initParamsPanel(container) {
   loadServerConfig(container);
   container.querySelector('.sc-save').onclick = () => saveServerConfig(container);
   container.querySelector('.sc-test').onclick = () => testLlamaServer(container);
+  container.querySelector('.sc-refresh-models').onclick = () => refreshServerModels(container, { showStatus: true });
+
   const matureCb = container.querySelector('.sc-mature-mode');
   const maturePrefsEl = container.querySelector('.sc-mature-prefs');
-  const partnerCbs = Array.from(container.querySelectorAll('.sc-partner-cb'));
+  const partnerPrefsEl = container.querySelector('.sc-partner-prefs');
+  const customGenderInput = container.querySelector('.sc-custom-gender-input');
+  const customGendersListEl = container.querySelector('.sc-custom-genders-list');
+
+  function renderPartnerPrefs() {
+    const savedPartners = new Set(getPartnerPrefs());
+    partnerPrefsEl.innerHTML = '';
+    for (const g of getGenderOptions()) {
+      const lbl = document.createElement('label');
+      lbl.className = 'imggen-check';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'sc-partner-cb';
+      cb.value = g.id;
+      cb.checked = savedPartners.has(g.id);
+      cb.onchange = () => {
+        const selected = Array.from(partnerPrefsEl.querySelectorAll('.sc-partner-cb'))
+          .filter((x) => x.checked).map((x) => x.value);
+        setPartnerPrefs(selected);
+      };
+      const span = document.createElement('span');
+      span.textContent = g.plural;
+      lbl.append(cb, span);
+      partnerPrefsEl.appendChild(lbl);
+    }
+  }
+
+  function renderCustomGenders() {
+    const list = getCustomGenders();
+    customGendersListEl.innerHTML = '';
+    for (const g of list) {
+      const chip = document.createElement('span');
+      chip.className = 'var-chip';
+      chip.textContent = g + ' ';
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'btn btn-icon btn-icon-sm';
+      rm.title = `Remove "${g}"`;
+      rm.innerHTML = icon('close');
+      rm.onclick = () => {
+        removeCustomGender(g);
+        renderCustomGenders();
+        renderPartnerPrefs();
+      };
+      chip.appendChild(rm);
+      customGendersListEl.appendChild(chip);
+    }
+  }
+
+  function doAddCustomGender() {
+    const val = customGenderInput.value.trim();
+    if (!val) return;
+    addCustomGender(val);
+    customGenderInput.value = '';
+    renderCustomGenders();
+    renderPartnerPrefs();
+  }
+  container.querySelector('.sc-add-gender').onclick = doAddCustomGender;
+  customGenderInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); doAddCustomGender(); }
+  });
 
   matureCb.checked = matureModeEnabled();
   maturePrefsEl.hidden = !matureCb.checked;
-  const savedPartners = new Set(getPartnerPrefs());
-  partnerCbs.forEach((cb) => { cb.checked = savedPartners.has(cb.value); });
+  renderCustomGenders();
+  renderPartnerPrefs();
 
   matureCb.onchange = () => {
     setMatureModeEnabled(matureCb.checked);
     maturePrefsEl.hidden = !matureCb.checked;
     toast(matureCb.checked ? 'Mature / romance options enabled' : 'Mature / romance options hidden');
   };
-  partnerCbs.forEach((cb) => {
-    cb.onchange = () => {
-      const selected = partnerCbs.filter((x) => x.checked).map((x) => x.value);
-      setPartnerPrefs(selected);
-    };
-  });
   // busy alone, not isLocked() - this panel lives inside a modal, and
   // modalOpen becomes true the moment its own modal opens.
   setControlsDisabled(container, store.busy);
-  return on('busy:changed', (busy) => setControlsDisabled(container, busy));
+  const unsubBusy = on('busy:changed', (busy) => setControlsDisabled(container, busy));
+  const unsubGenders = on('prefs:genders-changed', () => { renderCustomGenders(); renderPartnerPrefs(); });
+  return () => { unsubBusy(); unsubGenders(); };
 }
 
 function renderCustomParams(container) {
@@ -270,8 +344,38 @@ function readServerConfig(container) {
   return {
     llama_host: container.querySelector('.sc-llama-host').value.trim(),
     llama_port: Number(container.querySelector('.sc-llama-port').value),
+    llama_model: container.querySelector('.sc-llama-model').value.trim(),
     bind_port: Number(container.querySelector('.sc-bind-port').value),
   };
+}
+
+function populateModelSelect(container, models, selectedValue) {
+  const sel = container.querySelector('.sc-llama-model');
+  if (!sel) return;
+  const wanted = selectedValue !== undefined ? selectedValue : sel.value;
+  sel.innerHTML = '';
+  const autoOpt = document.createElement('option');
+  autoOpt.value = '';
+  autoOpt.textContent = 'Server default (auto)';
+  sel.appendChild(autoOpt);
+
+  const seen = new Set();
+  for (const id of models || []) {
+    const clean = String(id || '').trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    const opt = document.createElement('option');
+    opt.value = clean;
+    opt.textContent = clean;
+    sel.appendChild(opt);
+  }
+  if (wanted && !seen.has(wanted)) {
+    const opt = document.createElement('option');
+    opt.value = wanted;
+    opt.textContent = `${wanted} (saved)`;
+    sel.appendChild(opt);
+  }
+  sel.value = wanted || '';
 }
 
 function setServerStatus(container, text, kind) {
@@ -292,8 +396,30 @@ async function loadServerConfig(container) {
     host.value = cfg.llama_host || '';
     container.querySelector('.sc-llama-port').value = cfg.llama_port ?? '';
     container.querySelector('.sc-bind-port').value = cfg.bind_port ?? '';
+    populateModelSelect(container, [], cfg.llama_model || '');
+    refreshServerModels(container, { selectedValue: cfg.llama_model || '', showStatus: false });
   } catch (e) {
     setServerStatus(container, 'Could not load server settings: ' + e.message, 'err');
+  }
+}
+
+async function refreshServerModels(container, { selectedValue, showStatus = false } = {}) {
+  const cfg = readServerConfig(container);
+  if (!cfg.llama_host || !validPort(cfg.llama_port)) return;
+  if (showStatus) setServerStatus(container, 'Fetching models...', '');
+  try {
+    const res = await api.testLlamaServer(cfg);
+    if (!res.ok) {
+      if (showStatus) setServerStatus(container, res.error || 'Could not fetch models', 'err');
+      return;
+    }
+    const list = Array.isArray(res.models) ? res.models : (res.model ? [res.model] : []);
+    populateModelSelect(container, list, selectedValue !== undefined ? selectedValue : cfg.llama_model);
+    if (showStatus) {
+      setServerStatus(container, `Found ${list.length} model${list.length === 1 ? '' : 's'}`, 'ok');
+    }
+  } catch (e) {
+    if (showStatus) setServerStatus(container, e.message, 'err');
   }
 }
 
@@ -308,6 +434,8 @@ async function saveServerConfig(container) {
     container.querySelector('.sc-llama-host').value = saved.llama_host;
     container.querySelector('.sc-llama-port').value = saved.llama_port;
     container.querySelector('.sc-bind-port').value = saved.bind_port;
+    const sel = container.querySelector('.sc-llama-model');
+    if (sel) sel.value = saved.llama_model || '';
     setServerStatus(container, 'Saved. Restart Lampbook if you changed its port.', 'ok');
   } catch (e) {
     setServerStatus(container, e.message, 'err');
@@ -322,8 +450,16 @@ async function testLlamaServer(container) {
   setServerStatus(container, 'Testing...', '');
   try {
     const res = await api.testLlamaServer(cfg);
-    if (res.ok) setServerStatus(container, 'Connected: ' + (res.model || 'model loaded'), 'ok');
-    else setServerStatus(container, res.error || 'Connection failed', 'err');
+    if (res.ok) {
+      const list = Array.isArray(res.models) ? res.models : (res.model ? [res.model] : []);
+      populateModelSelect(container, list, cfg.llama_model);
+      const summary = list.length > 1
+        ? `Connected: ${list.length} models available (pick one above)`
+        : `Connected: ${res.model || 'model loaded'}`;
+      setServerStatus(container, summary, 'ok');
+    } else {
+      setServerStatus(container, res.error || 'Connection failed', 'err');
+    }
   } catch (e) {
     setServerStatus(container, e.message, 'err');
   }

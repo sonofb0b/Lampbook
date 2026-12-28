@@ -41,7 +41,8 @@
 
 import { getLadder, listLaddersFor, defaultLadderIdFor, pickRandom, applyCharacterDepth, applyPremisePresets } from '../ladder.js';
 import { renderPromptPreview } from '../ladder-engine.js';
-import { GENDER_OPTIONS, getPrefs, savePrefs } from '../prefs.js';
+import { getGenderOptions, addCustomGender, getPrefs, savePrefs } from '../prefs.js';
+import { promptDialog } from './dialog.js';
 import { on as onStore } from '../store.js';
 import { openLadderEditor } from './ladder-editor.js';
 import { showModal, hideModal } from './modal.js';
@@ -226,8 +227,35 @@ export function openLadderModal(options) {
     playerNameEl.setAttribute('aria-label', `${playerSetup.title} name`);
     playerNameEl.placeholder = `${playerSetup.title} name - leave blank to roll one`;
   }
-  playerGenderEl.innerHTML = '<option value="">Roll randomly</option>' +
-    GENDER_OPTIONS.map((g) => `<option value="${g.id}">${g.label}</option>`).join('');
+  const ADD_CUSTOM_GENDER = '__add_custom__';
+  let lastPlayerGender = '';
+  function populatePlayerGenderSelect(selected = '') {
+    playerGenderEl.innerHTML = '';
+    const randOpt = document.createElement('option');
+    randOpt.value = '';
+    randOpt.textContent = 'Roll randomly';
+    playerGenderEl.appendChild(randOpt);
+    const opts = getGenderOptions();
+    for (const g of opts) {
+      const opt = document.createElement('option');
+      opt.value = g.id;
+      opt.textContent = g.label;
+      playerGenderEl.appendChild(opt);
+    }
+    if (selected && selected !== ADD_CUSTOM_GENDER && !opts.some((g) => g.id === selected)) {
+      const opt = document.createElement('option');
+      opt.value = selected;
+      opt.textContent = selected;
+      playerGenderEl.appendChild(opt);
+    }
+    const addOpt = document.createElement('option');
+    addOpt.value = ADD_CUSTOM_GENDER;
+    addOpt.textContent = '+ Add custom gender…';
+    playerGenderEl.appendChild(addOpt);
+    playerGenderEl.value = selected || '';
+    lastPlayerGender = playerGenderEl.value;
+  }
+  populatePlayerGenderSelect('');
 
   // Pre-made cast (premise ladder): [{ role, character }]. Edit mode
   // re-resolves the record's ids against the current library entries.
@@ -517,7 +545,7 @@ export function openLadderModal(options) {
     for (const rungId of PLAYER_RUNG_IDS) {
       const cur = rungState[rungId];
       const v = cur?.state === 'done' ? (cur.picks?.[0] || '') : '';
-      if (rungId === playerSetup.genderId) playerGenderEl.value = v;
+      if (rungId === playerSetup.genderId) populatePlayerGenderSelect(v);
       else playerNameEl.value = v;
     }
   }
@@ -526,7 +554,7 @@ export function openLadderModal(options) {
     if (!playerSetup) return;
     const cur = rungState[rungId];
     const v = cur?.state === 'done' ? (cur.picks?.[0] || '') : '';
-    if (rungId === playerSetup.genderId) playerGenderEl.value = v;
+    if (rungId === playerSetup.genderId) populatePlayerGenderSelect(v);
     else playerNameEl.value = v;
   }
 
@@ -581,7 +609,26 @@ export function openLadderModal(options) {
   }
 
   if (playerSetup) {
-    playerGenderEl.onchange = () => applyPlayerControlChange(playerSetup.genderId);
+    playerGenderEl.onchange = async () => {
+      if (playerGenderEl.value === ADD_CUSTOM_GENDER) {
+        const entered = await promptDialog({
+          title: 'Add custom gender',
+          message: 'Saved to your gender list for dropdowns and ladder rolls.',
+          placeholder: 'e.g. non-binary',
+          confirmText: 'Add',
+        });
+        if (entered) {
+          const id = addCustomGender(entered);
+          populatePlayerGenderSelect(id || lastPlayerGender);
+          applyPlayerControlChange(playerSetup.genderId);
+        } else {
+          playerGenderEl.value = lastPlayerGender;
+        }
+        return;
+      }
+      lastPlayerGender = playerGenderEl.value;
+      applyPlayerControlChange(playerSetup.genderId);
+    };
     playerNameEl.onchange = () => applyPlayerControlChange(playerSetup.nameId);
     playerNameEl.onkeydown = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); playerNameEl.blur(); }
@@ -1049,7 +1096,10 @@ export function openLadderModal(options) {
       pv.ontoggle = () => {
         if (!pv.open) return;
         try {
-          pre.textContent = renderPromptPreview(L.def, rung, desire, sel, streamOpts());
+          pre.textContent = renderPromptPreview(L.def, rung, desire, sel, {
+            ...streamOpts(),
+            showPlaceholders: st.state !== 'done',
+          });
         } catch (e) {
           pre.textContent = `(prompt failed to render: ${e.message})`;
         }

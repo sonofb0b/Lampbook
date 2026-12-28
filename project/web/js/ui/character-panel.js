@@ -15,13 +15,13 @@ import { generateVariables } from '../generate.js';
 import { openLadderModal } from './ladder-modal.js';
 import { rollCharacterStandalone } from './character-extend.js';
 import { CHARACTER_FIELDS } from '../ladder.js';
-import { GENDER_OPTIONS } from '../prefs.js';
+import { getGenderOptions, addCustomGender } from '../prefs.js';
 import { generateCharacterPortrait, getImageGenConfig, characterVisualSummary } from '../image-gen.js';
 import { setControlsDisabled } from './dom-lock.js';
 import { slug } from '../id.js';
 import { icon } from './icons.js';
 import { toast } from './toast.js';
-import { confirmDialog } from './dialog.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 
 export function initCharacterPanel(container) {
   let editingChar = null;
@@ -196,17 +196,44 @@ export function initCharacterPanel(container) {
         const select = document.createElement('select');
         select.className = 'charField';
         select.dataset.field = key;
-        const current = fields[key] || '';
-        const options = GENDER_OPTIONS.map((g) => ({ id: g.id, label: g.label }));
-        // Keep an unrecognized stored value selectable instead of losing it.
-        if (current && !options.some((o) => o.id === current)) options.push({ id: current, label: current });
-        for (const o of options) {
-          const opt = document.createElement('option');
-          opt.value = o.id;
-          opt.textContent = o.label;
-          select.appendChild(opt);
-        }
-        select.value = current;
+        const ADD_CUSTOM = '__add_custom__';
+        let prevValue = fields[key] || '';
+        const populate = (selected) => {
+          select.innerHTML = '';
+          const options = getGenderOptions().map((g) => ({ id: g.id, label: g.label }));
+          // Keep an unrecognized stored value selectable instead of losing it.
+          if (selected && selected !== ADD_CUSTOM && !options.some((o) => o.id === selected)) {
+            options.push({ id: selected, label: selected });
+          }
+          for (const o of options) {
+            const opt = document.createElement('option');
+            opt.value = o.id;
+            opt.textContent = o.label;
+            select.appendChild(opt);
+          }
+          const addOpt = document.createElement('option');
+          addOpt.value = ADD_CUSTOM;
+          addOpt.textContent = '+ Add custom gender…';
+          select.appendChild(addOpt);
+          select.value = selected;
+          prevValue = select.value;
+        };
+        populate(prevValue);
+        select.addEventListener('change', async () => {
+          if (select.value !== ADD_CUSTOM) { prevValue = select.value; return; }
+          const entered = await promptDialog({
+            title: 'Add custom gender',
+            message: 'Saved to your gender list for dropdowns and ladder rolls.',
+            placeholder: 'e.g. non-binary',
+            confirmText: 'Add',
+          });
+          if (entered) {
+            const id = addCustomGender(entered);
+            populate(id || prevValue);
+          } else {
+            select.value = prevValue;
+          }
+        });
         el.append(span, select);
       } else {
         const input = document.createElement('input');
