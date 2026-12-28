@@ -353,6 +353,7 @@ type UIPrefs struct {
 	BeatMode           string            `json:"beat_mode,omitempty"`
 	MatureMode         bool              `json:"mature_mode,omitempty"`
 	MaturePartnerPrefs []string          `json:"mature_partner_prefs,omitempty"`
+	CustomGenders      []string          `json:"custom_genders,omitempty"`
 	ImageGen           json.RawMessage   `json:"image_gen,omitempty"`
 	Tools              json.RawMessage   `json:"tools,omitempty"`
 }
@@ -397,9 +398,10 @@ const (
 // LlamaHost/LlamaPort are read fresh on every request, so changing them
 // in the UI takes effect immediately; BindPort is read once at startup.
 type AppConfig struct {
-	LlamaHost string `json:"llama_host"`
-	LlamaPort int    `json:"llama_port"`
-	BindPort  int    `json:"bind_port"`
+	LlamaHost  string `json:"llama_host"`
+	LlamaPort  int    `json:"llama_port"`
+	LlamaModel string `json:"llama_model,omitempty"`
+	BindPort   int    `json:"bind_port"`
 }
 
 var (
@@ -473,6 +475,7 @@ func validateAppConfig(cfg AppConfig) (AppConfig, error) {
 		return cfg, fmt.Errorf("Lampbook port must be between 1 and 65535")
 	}
 	cfg.LlamaHost = host
+	cfg.LlamaModel = strings.TrimSpace(cfg.LlamaModel)
 	return cfg, nil
 }
 
@@ -1124,27 +1127,6 @@ func handleSaveAdventure(w http.ResponseWriter, r *http.Request) {
 	s := req.Adventure
 	var filename string
 
-	if req.CreateNewBranch {
-		// Composing a brand-new branch filename - s.ID here is just the
-		// client-proposed suffix, validated as ordinary user input.
-		if !isSafeFilenameComponent(s.ParentFile) || !isValidID(s.ID) {
-			http.Error(w, "Invalid branch parent file or ID", http.StatusBadRequest)
-			return
-		}
-		parentStem := strings.TrimSuffix(s.ParentFile, ".json")
-		filename = fmt.Sprintf("%s~msg%d~%s.json", parentStem, s.BranchFromMessageID, s.ID)
-	} else {
-		// Updating an existing adventure (root OR branch) - s.ID is already
-		// the canonical filename stem, possibly containing '~' from a prior
-		// composition. Only guard against path traversal.
-		if !isSafeFilenameComponent(s.ID) {
-			http.Error(w, "Invalid adventure ID", http.StatusBadRequest)
-			return
-		}
-		filename = s.ID + ".json"
-	}
-	s.ID = strings.TrimSuffix(filename, ".json")
-
 	dir, err := getAdventureDir(req.SettingID, req.PremiseID)
 	if err != nil {
 		http.Error(w, "Invalid setting or premise ID", http.StatusBadRequest)
@@ -1152,13 +1134,13 @@ func handleSaveAdventure(w http.ResponseWriter, r *http.Request) {
 	}
 	os.MkdirAll(dir, 0755)
 
-	path, err := safePath(dir, filename)
-	if err != nil {
-		http.Error(w, "Invalid adventure filename", http.StatusBadRequest)
-		return
-	}
-
 	if req.CreateNewBranch {
+		// Composing a brand-new branch filename - s.ID here is just the
+		// client-proposed suffix, validated as ordinary user input.
+		if !isSafeFilenameComponent(s.ParentFile) || !isValidID(s.ID) {
+			http.Error(w, "Invalid branch parent file or ID", http.StatusBadRequest)
+			return
+		}
 		parentStem := strings.TrimSuffix(s.ParentFile, ".json")
 		parentPath, err := safePath(dir, parentStem+".json")
 		if err != nil {
@@ -1169,7 +1151,60 @@ func handleSaveAdventure(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Branch parent file does not exist", http.StatusBadRequest)
 			return
 		}
+		// Keep branch filenames bounded by deriving the prefix from the root
+		// stem (before the first '~') rather than chaining every ancestor's
+		// suffix onto parentStem. Chaining overflows OS filename limits (255
+		// bytes) after ~6 edits/swipes/forks. Full provenance still lives in
+		// s.ParentFile.
+		rootPrefix := parentStem
+		if tilde := strings.IndexByte(rootPrefix, '~'); tilde >= 0 {
+			rootPrefix = rootPrefix[:tilde]
+		}
+		if len(rootPrefix) > 64 {
+			rootPrefix = rootPrefix[:64]
+		}
+		if rootPrefix == "" {
+			rootPrefix = "branch"
+		}
+		baseStem := fmt.Sprintf("%s~msg%d~%s", rootPrefix, s.BranchFromMessageID, s.ID)
+		filename = baseStem + ".json"
+	} else {
+		// Updating an existing adventure (root OR branch) - s.ID is already
+		// the canonical filename stem, possibly containing '~' from a prior
+		// composition. Only guard against path traversal.
+		if !isSafeFilenameComponent(s.ID) {
+			http.Error(w, "Invalid adventure ID", http.StatusBadRequest)
+			return
+		}
+		filename = s.ID + ".json"
 	}
+
+	path, err := safePath(dir, filename)
+	if err != nil {
+		http.Error(w, "Invalid adventure filename", http.StatusBadRequest)
+		return
+	}
+
+	fileLock.Lock()
+	defer fileLock.Unlock()
+
+	if req.CreateNewBranch {
+		baseStem := strings.TrimSuffix(filename, ".json")
+		for n := 2; ; n++ {
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				break
+			}
+			cand := fmt.Sprintf("%s-%d.json", baseStem, n)
+			candPath, err := safePath(dir, cand)
+			if err != nil {
+				http.Error(w, "Invalid adventure filename", http.StatusBadRequest)
+				return
+			}
+			filename = cand
+			path = candPath
+		}
+	}
+	s.ID = strings.TrimSuffix(filename, ".json")
 
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
@@ -1177,10 +1212,9 @@ func handleSaveAdventure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fileLock.Lock()
-	defer fileLock.Unlock()
 	if err := atomicWriteFile(path, data, 0644); err != nil {
-		http.Error(w, "Failed to save adventure file", http.StatusInternalServerError)
+		log.Printf("save adventure %q failed: %v", filename, err)
+		http.Error(w, "Failed to save adventure file: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1582,19 +1616,21 @@ func handleSaveCreativeLibrary(w http.ResponseWriter, r *http.Request) {
 
 // ---- model info & play transcripts (slop profiling) ----
 
-// queryLlamaModel asks llama.cpp's /v1/models for the loaded model id.
-func queryLlamaModel(ctx context.Context, baseURL string) (string, error) {
+// queryLlamaModels asks llama.cpp's /v1/models for all available model ids
+// (single-model servers return one; router-mode servers return all configured
+// models from model.ini).
+func queryLlamaModels(ctx context.Context, baseURL string) ([]string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/v1/models", nil)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	resp, err := llamaClient.Do(req)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("server returned HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("server returned HTTP %d", resp.StatusCode)
 	}
 	var parsed struct {
 		Data []struct {
@@ -1602,13 +1638,23 @@ func queryLlamaModel(ctx context.Context, baseURL string) (string, error) {
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil || len(parsed.Data) == 0 {
-		return "", fmt.Errorf("could not read a model id from llama.cpp server")
+		return nil, fmt.Errorf("could not read a model id from llama.cpp server")
 	}
-	return parsed.Data[0].ID, nil
+	models := make([]string, 0, len(parsed.Data))
+	for _, m := range parsed.Data {
+		if id := strings.TrimSpace(m.ID); id != "" {
+			models = append(models, id)
+		}
+	}
+	if len(models) == 0 {
+		return nil, fmt.Errorf("could not read a model id from llama.cpp server")
+	}
+	return models, nil
 }
 
-// Which model the llama.cpp server currently has loaded. Used as a
-// fallback attribution when a streamed reply carried no model id.
+// Which model(s) the llama.cpp server currently exposes. Used both by the
+// server settings model picker (router mode) and as fallback attribution
+// when a streamed reply carried no model id.
 func handleModelInfo(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -1616,19 +1662,37 @@ func handleModelInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	model, err := queryLlamaModel(ctx, llamaBaseURL())
+	models, err := queryLlamaModels(ctx, llamaBaseURL())
 	if err != nil {
 		http.Error(w, "llama.cpp server unreachable: "+err.Error(), http.StatusBadGateway)
 		return
 	}
+	active := getAppConfig().LlamaModel
+	if active == "" {
+		active = models[0]
+	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"model": model})
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"model":  active,
+		"models": models,
+	})
 }
 
-// Visits every stored adventure across every setting/premise, skipping
-// branch files: a branch duplicates its parent's history, so counting it
-// would double-weight shared messages and fake repetition habits.
-func walkAdventures(fn func(settingID, premiseID string, s Adventure)) {
+// Visits every stored adventure family (a root adventure together with all
+// of its branches) across every setting/premise, deduplicating assistant
+// messages within each family by (model, trimmed content). Branches carry
+// every turn played after an edit/swipe/fork while duplicating earlier
+// parent turns, so skipping branches drops later turns while naively
+// reading every file double-weights shared history.
+type adventureFamily struct {
+	SettingID   string
+	PremiseID   string
+	AdventureID string
+	Name        string
+	Messages    []PlayMessage
+}
+
+func walkAdventureFamilies(fn func(f adventureFamily)) {
 	settingDirs, err := os.ReadDir(getSettingDir())
 	if err != nil {
 		return
@@ -1657,6 +1721,9 @@ func walkAdventures(fn func(settingID, premiseID string, s Adventure)) {
 			if err != nil {
 				continue
 			}
+
+			all := make([]Adventure, 0, len(files))
+			byID := make(map[string]Adventure, len(files))
 			for _, f := range files {
 				if f.IsDir() || !strings.HasSuffix(f.Name(), ".json") {
 					continue
@@ -1669,10 +1736,91 @@ func walkAdventures(fn func(settingID, premiseID string, s Adventure)) {
 				if json.Unmarshal(data, &s) != nil {
 					continue
 				}
-				if s.IsBranch {
-					continue
+				if s.ID == "" {
+					s.ID = strings.TrimSuffix(f.Name(), ".json")
 				}
-				fn(sd.Name(), pd.Name(), s)
+				all = append(all, s)
+				byID[s.ID] = s
+			}
+			if len(all) == 0 {
+				continue
+			}
+
+			// Roots first, then deterministic by ID so message ordering stays stable.
+			sort.Slice(all, func(i, j int) bool {
+				if all[i].IsBranch != all[j].IsBranch {
+					return !all[i].IsBranch
+				}
+				return all[i].ID < all[j].ID
+			})
+
+			findRoot := func(id string) string {
+				curID := id
+				visited := map[string]bool{}
+				for {
+					if visited[curID] {
+						return curID
+					}
+					visited[curID] = true
+					cur, ok := byID[curID]
+					if !ok || !cur.IsBranch || cur.ParentFile == "" {
+						return curID
+					}
+					parentID := strings.TrimSuffix(cur.ParentFile, ".json")
+					if _, exists := byID[parentID]; !exists {
+						return curID
+					}
+					curID = parentID
+				}
+			}
+
+			type msgKey struct {
+				model   string
+				content string
+			}
+			familyOrder := []string{}
+			families := map[string]*adventureFamily{}
+			seenMsgs := map[string]map[msgKey]bool{}
+
+			for _, s := range all {
+				rootID := findRoot(s.ID)
+				fam, ok := families[rootID]
+				if !ok {
+					root, hasRoot := byID[rootID]
+					name := s.Name
+					if hasRoot && root.Name != "" {
+						name = root.Name
+					}
+					fam = &adventureFamily{
+						SettingID:   sd.Name(),
+						PremiseID:   pd.Name(),
+						AdventureID: rootID,
+						Name:        name,
+					}
+					families[rootID] = fam
+					seenMsgs[rootID] = map[msgKey]bool{}
+					familyOrder = append(familyOrder, rootID)
+				}
+				seen := seenMsgs[rootID]
+				for _, m := range s.Messages {
+					if m.Role != "assistant" || m.Model == "" {
+						continue
+					}
+					trimmed := strings.TrimSpace(m.Content)
+					if trimmed == "" {
+						continue
+					}
+					k := msgKey{model: m.Model, content: trimmed}
+					if seen[k] {
+						continue
+					}
+					seen[k] = true
+					fam.Messages = append(fam.Messages, PlayMessage{Content: m.Content, Model: m.Model})
+				}
+			}
+
+			for _, rootID := range familyOrder {
+				fn(*families[rootID])
 			}
 		}
 	}
@@ -1696,12 +1844,9 @@ func handlePlayModels(w http.ResponseWriter, r *http.Request) {
 	}
 	msgs := map[string]int{}
 	advs := map[string]int{}
-	walkAdventures(func(_, _ string, s Adventure) {
+	walkAdventureFamilies(func(f adventureFamily) {
 		seen := map[string]bool{}
-		for _, m := range s.Messages {
-			if m.Role != "assistant" || m.Model == "" {
-				continue
-			}
+		for _, m := range f.Messages {
 			msgs[m.Model]++
 			if !seen[m.Model] {
 				seen[m.Model] = true
@@ -1750,17 +1895,17 @@ func handlePlayTranscripts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := []PlayTranscript{}
-	walkAdventures(func(settingID, premiseID string, s Adventure) {
+	walkAdventureFamilies(func(f adventureFamily) {
 		var messages []PlayMessage
-		for _, m := range s.Messages {
-			if m.Role == "assistant" && m.Model != "" && wanted[m.Model] && strings.TrimSpace(m.Content) != "" {
-				messages = append(messages, PlayMessage{Content: m.Content, Model: m.Model})
+		for _, m := range f.Messages {
+			if wanted[m.Model] {
+				messages = append(messages, m)
 			}
 		}
 		if len(messages) > 0 {
 			out = append(out, PlayTranscript{
-				SettingID: settingID, PremiseID: premiseID, AdventureID: s.ID,
-				Name: s.Name, Messages: messages,
+				SettingID: f.SettingID, PremiseID: f.PremiseID, AdventureID: f.AdventureID,
+				Name: f.Name, Messages: messages,
 			})
 		}
 	})
@@ -1938,12 +2083,16 @@ func handleTestLlamaServer(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	model, err := queryLlamaModel(ctx, llamaServerURL(host, req.LlamaPort))
+	models, err := queryLlamaModels(ctx, llamaServerURL(host, req.LlamaPort))
 	if err != nil {
 		json.NewEncoder(w).Encode(map[string]interface{}{"ok": false, "error": "LLM server unreachable: " + err.Error()})
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "model": model})
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"ok":     true,
+		"model":  models[0],
+		"models": models,
+	})
 }
 
 // ---- uploads ----
@@ -2120,6 +2269,25 @@ func proxyRequest(w http.ResponseWriter, r *http.Request, targetPath string, flu
 		return
 	}
 	defer r.Body.Close()
+
+	// If a model is configured in Server settings (required for llama.cpp
+	// router mode with multiple models in model.ini), inject it into every
+	// /v1/chat/completions payload that doesn't already specify one.
+	if configuredModel := getAppConfig().LlamaModel; configuredModel != "" {
+		var payload map[string]json.RawMessage
+		if err := json.Unmarshal(body, &payload); err == nil && payload != nil {
+			existing, hasModel := payload["model"]
+			trimmed := strings.TrimSpace(string(existing))
+			if !hasModel || trimmed == "" || trimmed == `""` || trimmed == "null" {
+				if encoded, err := json.Marshal(configuredModel); err == nil {
+					payload["model"] = encoded
+					if updated, err := json.Marshal(payload); err == nil {
+						body = updated
+					}
+				}
+			}
+		}
+	}
 
 	// NewRequestWithContext: the outgoing request runs under the incoming
 	// request's context, so when the browser client aborts/disconnects, the
