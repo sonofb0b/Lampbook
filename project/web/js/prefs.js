@@ -37,7 +37,59 @@ export const GENDER_OPTIONS = [
   { id: 'alien / shifting', label: 'Alien / shifting', plural: 'Alien / shifting' },
 ];
 
-const VALID_GENDERS = new Set(GENDER_OPTIONS.map((g) => g.id));
+const BUILTIN_GENDER_IDS = new Set(GENDER_OPTIONS.map((g) => g.id.toLowerCase()));
+
+function formatGenderLabel(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+export function getCustomGenders() {
+  const arr = Array.isArray(prefs.custom_genders) ? prefs.custom_genders : [];
+  const seen = new Set(BUILTIN_GENDER_IDS);
+  const out = [];
+  for (const raw of arr) {
+    const clean = String(raw || '').trim();
+    const key = clean.toLowerCase();
+    if (!clean || seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  return out;
+}
+
+export function getGenderOptions() {
+  const custom = getCustomGenders().map((g) => {
+    const label = formatGenderLabel(g);
+    return { id: g, label, plural: label, custom: true };
+  });
+  return [...GENDER_OPTIONS, ...custom];
+}
+
+export function addCustomGender(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean) return null;
+  const key = clean.toLowerCase();
+  const existing = getGenderOptions().find((g) => g.id.toLowerCase() === key);
+  if (existing) return existing.id;
+  const next = [...getCustomGenders(), clean];
+  savePrefs({ custom_genders: next });
+  emit('prefs:genders-changed', next);
+  return clean;
+}
+
+export function removeCustomGender(id) {
+  const key = String(id || '').trim().toLowerCase();
+  const next = getCustomGenders().filter((g) => g.toLowerCase() !== key);
+  const partners = (Array.isArray(prefs.mature_partner_prefs) ? prefs.mature_partner_prefs : [])
+    .filter((g) => String(g).toLowerCase() !== key);
+  savePrefs({ custom_genders: next, mature_partner_prefs: partners });
+  emit('prefs:genders-changed', next);
+  return next;
+}
+
+function validGenderSet() {
+  return new Set(getGenderOptions().map((g) => g.id));
+}
 
 export function matureModeEnabled() {
   return !!prefs.mature_mode;
@@ -61,12 +113,14 @@ export function setMatureModeEnabled(enabled) {
 }
 
 export function getPartnerPrefs() {
+  const valid = validGenderSet();
   const arr = Array.isArray(prefs.mature_partner_prefs) ? prefs.mature_partner_prefs : [];
-  return arr.filter((g) => VALID_GENDERS.has(g));
+  return arr.filter((g) => valid.has(g));
 }
 
 export function setPartnerPrefs(list) {
-  const clean = (Array.isArray(list) ? list : []).filter((g) => VALID_GENDERS.has(g));
+  const valid = validGenderSet();
+  const clean = (Array.isArray(list) ? list : []).filter((g) => valid.has(g));
   return savePrefs({ mature_partner_prefs: clean });
 }
 
@@ -78,5 +132,5 @@ export function getPartnerGenderPool() {
     const chosen = getPartnerPrefs();
     if (chosen.length) return chosen;
   }
-  return GENDER_OPTIONS.map((g) => g.id);
+  return getGenderOptions().map((g) => g.id);
 }

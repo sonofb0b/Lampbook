@@ -24,7 +24,7 @@ import { pushBusy, popBusy } from './store.js';
 import { voicePromptText, directivesPromptText, pickOpeningSamples } from './creative-library.js';
 import { enforceProfile, profilePromptText } from './slop-profiles.js';
 import { getCurrentParams } from './ui/params-panel.js';
-import { GENDER_OPTIONS, getPartnerGenderPool } from './prefs.js';
+import { getGenderOptions, getPartnerGenderPool } from './prefs.js';
 import { DEFAULT_LADDERS } from './ladder-defaults.js';
 
 // ---- template language ----
@@ -195,6 +195,45 @@ function renderNodes(nodes, ctx, def, tail = '') {
 export function renderTemplate(tpl, ctx, def) {
   if (typeof tpl !== 'string' || !tpl) return '';
   return renderNodes(parseNodes(tokenize(tpl), 0, null), ctx, def);
+}
+
+// Preview renderer for "View prompts" / editor syntax checks: expands
+// ladder macros and fills in any already-decided values, while keeping
+// undecided placeholders ({{sel.genre}}, {{desire}}, {{#if ...}}) visible
+// instead of collapsing them into empty holes like "We are designing a  setting: .".
+function renderPreviewNodes(nodes, ctx, def) {
+  let out = '';
+  for (const n of nodes) {
+    if (n.text !== undefined) {
+      out += n.text;
+    } else if (n.if !== undefined) {
+      const m = n.if.match(/^(.+?)\s*(==|!=)\s*(["'])(.*?)\3\s*$/);
+      const condPath = (m ? m[1] : n.if).trim();
+      const resolved = resolvePath(ctx, condPath, def);
+      const hasVal = resolved !== undefined && resolved !== null && resolved !== '';
+      if (hasVal) {
+        out += renderPreviewNodes(evalIfExpr(n.if, ctx, def) ? n.then : n.else, ctx, def);
+      } else {
+        const thenStr = renderPreviewNodes(n.then, ctx, def);
+        const elseStr = n.else.length ? `{{else}}${renderPreviewNodes(n.else, ctx, def)}` : '';
+        out += `{{#if ${n.if}}}${thenStr}${elseStr}{{/if}}`;
+      }
+    } else {
+      const macro = def?.templates?.[n.value];
+      if (typeof macro === 'string') {
+        out += renderTemplatePreview(macro, ctx, def);
+      } else {
+        const v = resolveExpr(n.value, ctx, def);
+        out += v !== '' ? v : `{{${n.value}}}`;
+      }
+    }
+  }
+  return out;
+}
+
+export function renderTemplatePreview(tpl, ctx, def) {
+  if (typeof tpl !== 'string' || !tpl) return '';
+  return renderPreviewNodes(parseNodes(tokenize(tpl), 0, null), ctx, def);
 }
 
 // Walk a dot path into ctx (sel.*, context, desire, ...). Falls through
@@ -776,7 +815,7 @@ function applyPeoplePoolFromRecord(sel, d) {
 function premiseSeedSel(sel, d) {
   // Client rolls over the fixed gender list (player) and the partner-
   // preference pool (companion); neither needs a model call.
-  sel.player_gender_pool = GENDER_OPTIONS.map((g) => g.id);
+  sel.player_gender_pool = getGenderOptions().map((g) => g.id);
   sel.partner_gender_pool = getPartnerGenderPool();
   applyPeoplePoolFromRecord(sel, d);
 }
@@ -786,7 +825,7 @@ const SEEDERS = {
   adventure: adventureSeedSel,
   character: (sel, seed) => {
     sel.target = seed?.target ?? 'standalone';
-    sel.char_gender_pool = GENDER_OPTIONS.map((g) => g.id);
+    sel.char_gender_pool = getGenderOptions().map((g) => g.id);
     if (seed?.premise) {
       Object.assign(sel, selFromDecisions(DEFAULT_LADDERS.premise, seed.premise, null));
       // Older premise records may predate people_pool: fall back to the
@@ -1067,6 +1106,7 @@ export async function executeBlock(def, block, desire, sel, opts) {
 // their client-side mechanics instead.
 export function renderPromptPreview(def, block, desire, sel, opts) {
   const ctx = buildCtx(def, block, desire, sel, opts);
+  const render = opts?.showPlaceholders ? renderTemplatePreview : renderTemplate;
   if (block.kind === 'chance') {
     return null; // the card shows the probability selector itself
   }
@@ -1079,17 +1119,17 @@ export function renderPromptPreview(def, block, desire, sel, opts) {
       : `No model call - rolls over the levels of the "${block.fromScale}" scale.`;
   }
   if (block.kind === 'assembly') {
-    return renderTemplate(assemblyPromptOf(block, opts), ctx, def);
+    return render(assemblyPromptOf(block, opts), ctx, def);
   }
   if (block.kind === 'style_pass') {
     const sctx = { ...ctx, assemblyText: '(the assembled draft)', styleMaterial: styleSourceFor(block) };
-    return renderTemplate(block.prompt, sctx, def);
+    return render(block.prompt, sctx, def);
   }
   if (block.kind === 'names' && block.corpusPrompt) {
     return `First names the real-world tradition and gathers two lists:\n\n` +
-      renderTemplate(block.corpusPrompt, ctx, def) +
+      render(block.corpusPrompt, ctx, def) +
       `\n\nThen invents from those lists alone:\n\n` +
-      renderTemplate(block.prompt, {
+      render(block.prompt, {
         ...ctx,
         corpus: '(the ordinary names this rung just gathered)',
         slop: '(the overused names it just gathered)',
@@ -1099,12 +1139,12 @@ export function renderPromptPreview(def, block, desire, sel, opts) {
   if (block.kind === 'narrow') {
     const head = block.fromPool
       ? `Narrows the "${block.fromPool}" pool already decided upstream:\n\n`
-      : `First enumerates:\n\n${renderTemplate(block.enumerate, ctx, def) + seedLine(opts)}\n\n`;
+      : `First enumerates:\n\n${render(block.enumerate, ctx, def) + seedLine(opts)}\n\n`;
     return head +
       `Then narrows (the model picks labels, the client rolls among them):\n\n` +
-      renderTemplate(block.narrow, { ...ctx, candidates: '(the enumerated pool)' }, def) + seedLine(opts);
+      render(block.narrow, { ...ctx, candidates: '(the enumerated pool)' }, def) + seedLine(opts);
   }
-  return renderTemplate(block.prompt, ctx, def) + seedLine(opts, block.kind !== 'text');
+  return render(block.prompt, ctx, def) + seedLine(opts, block.kind !== 'text');
 }
 
 // ---- generic sel / decisions mapping ----
